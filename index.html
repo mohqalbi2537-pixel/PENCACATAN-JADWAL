@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>JadwalKu: Pencatat Jadwal Harian &amp; Mingguan</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./style.css" />
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <div class="app">
+    <header class="app-header">
+      <div class="brand">
+        <div class="mark" aria-hidden="true">J</div>
+        <div>
+          <h1>JadwalKu</h1>
+          <p class="sub">Catat &amp; atur jadwal agar lebih teratur</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button type="button" class="btn" id="btnNotif" aria-haspopup="dialog" aria-controls="notifModal">
+          <span id="notifBtnLabel">Notifikasi</span>
+        </button>
+        <button type="button" class="btn btn-icon" id="btnTheme" aria-label="Ganti tema terang atau gelap" aria-pressed="false">
+          <span id="themeLabel">Gelap</span>
+        </button>
+        <button type="button" class="btn" id="btnCsv">Ekspor CSV</button>
+      </div>
+    </header>
+
+    <div class="alert-banner" id="alertBanner" role="status" aria-live="polite" hidden></div>
+
+    <main class="main-grid">
+      <!-- Kolom Kiri: Ringkasan Hari Ini & Kalender -->
+      <aside class="side-col" aria-label="Ringkasan dan kalender">
+        <section class="hero" aria-labelledby="todayHeading">
+          <div class="hero-top">
+            <span id="todayHeading">Ringkasan Hari Ini</span>
+            <span class="hero-date" id="todayDateLabel">-</span>
+          </div>
+          <div class="hero-val" id="heroRemaining">0</div>
+          <div class="hero-caption" id="heroCaption">jadwal belum selesai hari ini</div>
+
+          <div class="progress-wrap" aria-label="Progres jadwal hari ini">
+            <div class="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="todayProgressBar">
+              <div class="progress-fill" id="todayProgressFill"></div>
+            </div>
+            <div class="progress-meta">
+              <span id="progressText">0 dari 0 selesai</span>
+              <span id="progressPct">0%</span>
+            </div>
+          </div>
+
+          <div class="mini-stats">
+            <div class="mini-box mini-done">
+              <div class="mini-label">Selesai</div>
+              <div class="mini-val" id="statDone">0</div>
+            </div>
+            <div class="mini-box mini-pending">
+              <div class="mini-label">Terlewat</div>
+              <div class="mini-val" id="statOverdue">0</div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card" id="calendarSection" aria-labelledby="calendarTitle">
+          <div class="card-head">
+            <h2 class="card-title" id="calendarTitle">Kalender</h2>
+            <div class="cal-nav">
+              <button type="button" class="btn btn-sm" id="btnPrevMonth" aria-label="Bulan sebelumnya">&lt;</button>
+              <button type="button" class="btn btn-sm" id="btnNextMonth" aria-label="Bulan berikutnya">&gt;</button>
+            </div>
+          </div>
+          <div class="cal-month-label" id="calMonthLabel"></div>
+          <div class="cal-weekdays" aria-hidden="true">
+            <span>Sen</span>
+            <span>Sel</span>
+            <span>Rab</span>
+            <span>Kam</span>
+            <span>Jum</span>
+            <span>Sab</span>
+            <span>Min</span>
+          </div>
+          <div class="cal-grid" id="calGrid" role="grid" aria-label="Pilih tanggal"></div>
+          <div class="cal-footer">
+            <span class="cal-selected-info" id="calSelectedInfo">Menampilkan semua tanggal</span>
+            <button type="button" class="btn btn-sm" id="btnResetDate" hidden>Tampilkan Semua</button>
+          </div>
+        </section>
+      </aside>
+
+      <!-- Kolom Kanan: Daftar Jadwal -->
+      <section class="card schedule-col" id="scheduleSection" aria-labelledby="scheduleTitle">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title" id="scheduleTitle">Daftar Jadwal</h2>
+            <p class="card-sub" id="scheduleSubtitle">Semua kegiatan yang sudah dicatat</p>
+          </div>
+          <button type="button" class="btn btn-primary" id="btnAddTop">+ Tambah Jadwal</button>
+        </div>
+
+        <nav class="tab-row" aria-label="Filter rentang waktu">
+          <button type="button" class="tab-btn active" data-tab="all" aria-pressed="true">Semua <span class="tab-count" id="countAll">0</span></button>
+          <button type="button" class="tab-btn" data-tab="today" aria-pressed="false">Hari Ini <span class="tab-count" id="countToday">0</span></button>
+          <button type="button" class="tab-btn" data-tab="week" aria-pressed="false">7 Hari <span class="tab-count" id="countWeek">0</span></button>
+          <button type="button" class="tab-btn" data-tab="overdue" aria-pressed="false">Terlewat <span class="tab-count" id="countOverdue">0</span></button>
+          <button type="button" class="tab-btn" data-tab="done" aria-pressed="false">Selesai <span class="tab-count" id="countDone">0</span></button>
+        </nav>
+
+        <div class="chips" id="categoryChips" aria-label="Filter kategori"></div>
+
+        <div class="filter-row">
+          <div class="filter-search">
+            <label for="searchInput" class="sr-only">Cari jadwal</label>
+            <input type="search" id="searchInput" placeholder="Cari judul atau catatan jadwal..." autocomplete="off" />
+          </div>
+          <div>
+            <label for="priorityFilter" class="sr-only">Filter prioritas</label>
+            <select id="priorityFilter">
+              <option value="all">Semua Prioritas</option>
+              <option value="high">Prioritas Tinggi</option>
+              <option value="medium">Prioritas Sedang</option>
+              <option value="low">Prioritas Rendah</option>
+            </select>
+          </div>
+          <div>
+            <label for="sortSelect" class="sr-only">Urutkan jadwal</label>
+            <select id="sortSelect">
+              <option value="date_asc">Terdekat dulu</option>
+              <option value="date_desc">Terjauh dulu</option>
+              <option value="priority">Prioritas tertinggi</option>
+              <option value="created">Terbaru dibuat</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="scheduleList" class="schedule-list" aria-live="polite"></div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <p>Data disimpan lokal di browser perangkat Anda.</p>
+    </footer>
+  </div>
+
+  <!-- Dock bawah khusus navigasi cepat -->
+  <nav class="dock" aria-label="Aksi cepat">
+    <div class="dock-inner">
+      <button type="button" class="btn btn-primary" id="btnDockAdd">+ Tambah Jadwal</button>
+      <button type="button" class="btn" id="btnDockToday">Hari Ini</button>
+      <button type="button" class="btn" id="btnDockCal">Kalender</button>
+    </div>
+  </nav>
+
+  <!-- Modal Tambah / Edit Jadwal -->
+  <div class="sheet-backdrop" id="scheduleModal" role="dialog" aria-modal="true" aria-labelledby="scheduleModalTitle" hidden>
+    <div class="sheet">
+      <div class="sheet-head">
+        <h2 id="scheduleModalTitle">Tambah Jadwal</h2>
+        <button type="button" class="btn btn-sm" id="btnCloseScheduleModal" aria-label="Tutup form jadwal">Tutup</button>
+      </div>
+      <div class="form-warn" id="formWarn" role="alert" hidden></div>
+      <form id="scheduleForm" novalidate>
+        <input type="hidden" id="editId" value="" />
+
+        <div class="field">
+          <label for="fieldTitle">Judul Kegiatan</label>
+          <input type="text" id="fieldTitle" placeholder="Contoh: Rapat mingguan tim" maxlength="100" required />
+        </div>
+
+        <div class="grid-3">
+          <div class="field">
+            <label for="fieldDate">Tanggal</label>
+            <input type="date" id="fieldDate" required />
+          </div>
+          <div class="field">
+            <label for="fieldStart">Jam Mulai</label>
+            <input type="time" id="fieldStart" required />
+          </div>
+          <div class="field">
+            <label for="fieldEnd">Jam Selesai</label>
+            <input type="time" id="fieldEnd" />
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="fieldCategory">Kategori</label>
+            <select id="fieldCategory"></select>
+          </div>
+          <div class="field">
+            <label for="fieldPriority">Prioritas</label>
+            <select id="fieldPriority">
+              <option value="medium">Sedang</option>
+              <option value="high">Tinggi</option>
+              <option value="low">Rendah</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="fieldRepeat">Pengulangan</label>
+            <select id="fieldRepeat">
+              <option value="none">Sekali</option>
+              <option value="daily">Harian</option>
+              <option value="weekly">Mingguan</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="fieldReminder">Pengingat</label>
+            <select id="fieldReminder">
+              <option value="none">Tanpa pengingat</option>
+              <option value="0">Tepat waktu</option>
+              <option value="5">5 menit sebelum</option>
+              <option value="15">15 menit sebelum</option>
+              <option value="30">30 menit sebelum</option>
+              <option value="60">1 jam sebelum</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="fieldNotes">Catatan (opsional)</label>
+          <textarea id="fieldNotes" rows="3" placeholder="Lokasi, tautan, atau hal yang perlu disiapkan..." maxlength="400"></textarea>
+        </div>
+
+        <div class="form-actions">
+          <button type="button" class="btn" id="btnCancelSchedule">Batal</button>
+          <button type="submit" class="btn btn-primary" id="btnSubmitSchedule">Simpan Jadwal</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Tambah Kategori -->
+  <div class="sheet-backdrop" id="categoryModal" role="dialog" aria-modal="true" aria-labelledby="categoryModalTitle" hidden>
+    <div class="sheet sheet-sm">
+      <div class="sheet-head">
+        <h2 id="categoryModalTitle">Tambah Kategori</h2>
+        <button type="button" class="btn btn-sm" id="btnCloseCategoryModal" aria-label="Tutup form kategori">Tutup</button>
+      </div>
+      <div class="form-warn" id="catWarn" role="alert" hidden></div>
+      <form id="categoryForm" novalidate>
+        <div class="field">
+          <label for="fieldNewCat">Nama Kategori</label>
+          <input type="text" id="fieldNewCat" placeholder="Contoh: Ibadah, Keuangan, Keluarga" maxlength="24" required />
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn" id="btnCancelCategory">Batal</button>
+          <button type="submit" class="btn btn-primary">Tambah</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Konfirmasi Hapus -->
+  <div class="sheet-backdrop" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle" hidden>
+    <div class="sheet sheet-sm">
+      <div class="sheet-head">
+        <h2 id="confirmModalTitle">Konfirmasi Hapus</h2>
+        <button type="button" class="btn btn-sm" id="btnCloseConfirmModal" aria-label="Tutup konfirmasi">Tutup</button>
+      </div>
+      <p class="confirm-text" id="confirmText">Yakin ingin menghapus item ini?</p>
+      <div class="form-actions">
+        <button type="button" class="btn" id="btnCancelConfirm">Batal</button>
+        <button type="button" class="btn btn-danger" id="btnAcceptConfirm">Hapus</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Pengaturan Notifikasi -->
+  <div class="sheet-backdrop" id="notifModal" role="dialog" aria-modal="true" aria-labelledby="notifModalTitle" hidden>
+    <div class="sheet">
+      <div class="sheet-head">
+        <h2 id="notifModalTitle">Pengaturan Notifikasi</h2>
+        <button type="button" class="btn btn-sm" id="btnCloseNotifModal" aria-label="Tutup pengaturan notifikasi">Tutup</button>
+      </div>
+
+      <div class="notif-status" id="notifPermissionBox" role="status">
+        <div class="notif-status-title" id="notifPermTitle">Status Notifikasi Browser</div>
+        <p class="notif-status-desc" id="notifPermDesc"></p>
+        <div class="notif-status-actions">
+          <button type="button" class="btn btn-primary btn-sm" id="btnRequestBrowserNotif">Izinkan Notifikasi Browser</button>
+        </div>
+      </div>
+
+      <div class="setting-list">
+        <label class="switch-row" for="notifEnabled">
+          <span class="switch-text">
+            <strong>Aktifkan pengingat jadwal</strong>
+            <span class="switch-desc">Tampilkan popup pengingat saat jadwal hampir dimulai selama tab terbuka.</span>
+          </span>
+          <input type="checkbox" id="notifEnabled" class="switch-check" />
+        </label>
+
+        <label class="switch-row" for="notifSound">
+          <span class="switch-text">
+            <strong>Suara pengingat</strong>
+            <span class="switch-desc">Bunyikan nada lembut saat pengingat muncul.</span>
+          </span>
+          <input type="checkbox" id="notifSound" class="switch-check" />
+        </label>
+
+        <div class="field">
+          <label for="notifDefaultLead">Pengingat bawaan untuk jadwal baru</label>
+          <select id="notifDefaultLead">
+            <option value="none">Tanpa pengingat</option>
+            <option value="0">Tepat waktu</option>
+            <option value="5">5 menit sebelum</option>
+            <option value="15">15 menit sebelum</option>
+            <option value="30">30 menit sebelum</option>
+            <option value="60">1 jam sebelum</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="upcoming-wrap">
+        <h3 class="upcoming-title">Pengingat Berikutnya</h3>
+        <div id="upcomingReminders" class="upcoming-list"></div>
+      </div>
+
+      <p class="notif-note">Catatan: Karena aplikasi ini berjalan lokal tanpa server, notifikasi muncul selama tab JadwalKu masih terbuka (bisa di latar belakang/minimized).</p>
+
+      <div class="form-actions form-actions-split">
+        <button type="button" class="btn" id="btnTestNotif">Tes Notifikasi</button>
+        <button type="button" class="btn btn-primary" id="btnDoneNotifModal">Selesai</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Popup Pengingat Dalam Aplikasi -->
+  <div class="reminder-popup" id="reminderPopup" role="alertdialog" aria-labelledby="reminderTitle" aria-describedby="reminderBody" hidden>
+    <div class="reminder-head">
+      <span class="reminder-badge" id="reminderBadge">Pengingat Jadwal</span>
+      <span class="reminder-queue" id="reminderQueueInfo" hidden></span>
+    </div>
+    <h3 class="reminder-title" id="reminderTitle"></h3>
+    <p class="reminder-meta" id="reminderMeta"></p>
+    <p class="reminder-body" id="reminderBody"></p>
+    <div class="reminder-actions">
+      <button type="button" class="btn btn-primary btn-sm" id="btnReminderDone">Tandai Selesai</button>
+      <button type="button" class="btn btn-sm" id="btnReminderSnooze">Tunda 5 Menit</button>
+      <button type="button" class="btn btn-sm" id="btnReminderDismiss">Tutup</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
